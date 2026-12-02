@@ -12,6 +12,7 @@ class Rossmann:
     """Pipeline de limpeza, feature engineering, preparação e predição para vendas Rossmann."""
 
     def __init__(self, base_path: str | None = None):
+        """Carrega os scalers e encoders ajustados durante o treinamento."""
         if base_path is None:
             base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         param_dir = os.path.join(base_path, 'parameter')
@@ -28,6 +29,7 @@ class Rossmann:
             self.enconding_store_type = pickle.load(f)
 
     def data_cleaning(self, df_raw: pd.DataFrame) -> pd.DataFrame:
+        """Padroniza nomes de colunas, converte datas e preenche valores ausentes com regras de negócio."""
         columns_old = [
             'Store', 'DayOfWeek', 'Date', 'Open', 'Promo',
             'StateHoliday', 'SchoolHoliday', 'StoreType', 'Assortment',
@@ -78,6 +80,7 @@ class Rossmann:
         return df_raw
 
     def feature_engeneering(self, df2: pd.DataFrame) -> pd.DataFrame:
+        """Extrai variáveis de calendário, tempo de competição/promoção e filtra apenas dias abertos."""
         df2 = df2.copy()
         df2['day'] = df2['date'].dt.day
         df2['month'] = df2['date'].dt.month
@@ -113,6 +116,7 @@ class Rossmann:
         return df2
 
     def data_preparation(self, df5: pd.DataFrame) -> pd.DataFrame:
+        """Aplica scalers, encodings cíclicos (seno/cosseno) e seleciona as 20 features do Boruta."""
         df5 = df5.copy()
         df5['promo_since_year'] = self.enconding_promo_since_year.transform(df5[['promo_since_year']].values)
         df5['competition_distance'] = self.enconding_competition_distance.transform(df5[['competition_distance']].values)
@@ -146,6 +150,7 @@ class Rossmann:
         return df5[cols_selected_boruta]
 
     def get_prediction(self, model, original_data: pd.DataFrame, test_data: pd.DataFrame) -> str:
+        """Executa a predição e reverte o log1p (expm1) para retornar vendas na escala real em JSON."""
         pred = model.predict(test_data)
         result = original_data.copy()
         result['prediction'] = np.expm1(pred)

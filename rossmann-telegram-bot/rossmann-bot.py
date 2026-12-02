@@ -1,3 +1,5 @@
+"""Bot do Telegram que consulta a API Rossmann e responde com a previsão de 6 semanas por loja."""
+
 import requests
 import json
 import pandas as pd
@@ -8,7 +10,9 @@ from flask import Flask, request, Response
 token = os.environ.get('TELEGRAM_TOKEN', '')
 API_URL = os.environ.get('ROSSMANN_API_URL', 'http://127.0.0.1:5000/rossmann/predict')
 
+
 def send_message(chat_id, text):
+    """Envia uma mensagem de texto para o usuário no Telegram."""
     url = 'https://api.telegram.org/bot{}'.format(token)
     url = url + '/sendMessage?chat_id={}'.format(chat_id)
     
@@ -19,32 +23,30 @@ def send_message(chat_id, text):
 
 
 def load_dataset(store_id):
+    """Carrega e prepara os dados futuros da loja informada em formato JSON."""
     df10 = pd.read_csv('test.csv')
     df_store_raw = pd.read_csv('store.csv')
 
     df_test = pd.merge(df10, df_store_raw, how='left', on='Store')
-
     df_test = df_test[df_test['Store'] == store_id]
     
     if not df_test.empty:
-        #remove closed days
+        # Remove dias em que a loja estará fechada
         df_test = df_test[df_test['Open'] != 0]
         df_test = df_test[~df_test['Open'].isnull()]
         df_test = df_test.drop('Id', axis=1)
 
-        #covert Dataframe to json
         data = json.dumps(df_test.to_dict(orient='records'))
-
     else:
         data = 'error'
     
     return data
 
-def predict (data):
-    #API call
+
+def predict(data):
+    """Envia os dados da loja para a API de predição e retorna o DataFrame com as previsões."""
     url = API_URL
-    header = {'Content-type':'application/json'}
-    data = data
+    header = {'Content-type': 'application/json'}
  
     r = requests.post(url, data=data, headers=header)
     print(f'Status Code {r.status_code}')
@@ -53,7 +55,9 @@ def predict (data):
 
     return d1
 
+
 def parse_message(message):
+    """Extrai o chat_id e o número da loja a partir da mensagem recebida do Telegram."""
     chat_id = message['message']['chat']['id']
     store_id = message['message']['text']
 

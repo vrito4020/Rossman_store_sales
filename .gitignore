@@ -1,0 +1,21 @@
+# Python & Environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Large raw datasets & legacy root pickles
+/train.csv
+/data_final.csv
+/model/
+/parameter/
+
+# IDE & OS
+.vscode/
+.DS_Store
+Thumbs.db

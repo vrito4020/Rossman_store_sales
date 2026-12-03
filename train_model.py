@@ -1,3 +1,10 @@
+"""Script de treinamento do modelo XGBoost e geração dos encoders para produção.
+
+Lê os dados históricos (train.csv e store.csv), aplica o mesmo pipeline de
+limpeza e feature engineering da classe Rossmann, ajusta e salva os scalers/
+encoders em webapp/parameter/ e treina o XGBRegressor salvando em JSON.
+"""
+
 import os
 import pickle
 import sys
@@ -15,7 +22,13 @@ sys.path.insert(0, WEBAPP_DIR)
 from rossmann.Rossmann import Rossmann
 
 
-def fit_and_save_encoders(df2: pd.DataFrame):
+def fit_and_save_encoders(df2: pd.DataFrame) -> None:
+    """Ajusta e serializa os scalers e encoders usados na preparação dos dados.
+
+    - RobustScaler: usado em variáveis com outliers extremos (ex.: competition_distance).
+    - MinMaxScaler: usado em variáveis contínuas sem outliers severos.
+    - LabelEncoder: converte store_type ('a', 'b', 'c', 'd') em inteiros.
+    """
     os.makedirs(PARAM_DIR, exist_ok=True)
     encoders = {
         'enconding_promo_since_year.pkl': MinMaxScaler().fit(df2[['promo_since_year']].values),
@@ -29,16 +42,17 @@ def fit_and_save_encoders(df2: pd.DataFrame):
             pickle.dump(enc, f)
 
 
-def main():
+def main() -> None:
+    """Executa o fluxo completo de treino e salva o modelo final em webapp/model/."""
     print('Carregando train.csv e store.csv...')
     df_sales = pd.read_csv(os.path.join(BASE_DIR, 'train.csv'), low_memory=False)
     df_store = pd.read_csv(os.path.join(BASE_DIR, 'store.csv'), low_memory=False)
     df_raw = pd.merge(df_sales, df_store, how='left', on='Store')
 
+    # Lojas fechadas ou sem vendas não entram no treino; log1p reduz assimetria do alvo
     df_raw = df_raw[(df_raw['Open'] != 0) & (df_raw['Sales'] > 0)].copy()
     y_train = np.log1p(df_raw['Sales'].values)
 
-    # Limpeza e feature engineering usando os métodos de Rossmann
     pipeline = Rossmann.__new__(Rossmann)
     print('Executando limpeza e feature engineering...')
     df1 = pipeline.data_cleaning(df_raw)

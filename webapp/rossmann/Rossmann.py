@@ -41,9 +41,12 @@ class Rossmann:
         df_raw.columns = [inflection.underscore(c) for c in columns_old]
 
         df_raw['date'] = pd.to_datetime(df_raw['date'])
+        # Ausência de distância indica concorrente muito distante; assume 200.000m
         df_raw['competition_distance'] = df_raw['competition_distance'].apply(
             lambda x: 200000 if pd.isna(x) else x
         )
+        # Se não houver data de abertura da concorrência ou Promo2, usa a data da linha
+        # para evitar NaN no cálculo de tempo decorrido (resultando em 0)
         df_raw['competition_open_since_month'] = df_raw.apply(
             lambda x: x['date'].month if pd.isna(x['competition_open_since_month']) else x['competition_open_since_month'],
             axis=1,
@@ -110,6 +113,7 @@ class Rossmann:
             lambda x: 'public_holiday' if x == 'a' else ('easter_holiday' if x == 'b' else ('christmas' if x == 'c' else 'regular_day'))
         )
 
+        # Lojas fechadas têm venda 0 por definição e não entram na predição do modelo
         df2 = df2[df2['open'] != 0]
         df2 = df2.drop(['open', 'promo_interval', 'month_map'], axis=1)
 
@@ -126,9 +130,11 @@ class Rossmann:
         df5 = pd.get_dummies(df5, prefix=['state_holiday'], columns=['state_holiday'])
         df5['store_type'] = self.enconding_store_type.transform(df5['store_type'])
 
+        # Ordinal Encoding preserva a hierarquia natural do sortimento
         assortment_oe = {'basic': 1, 'extended': 2, 'extra': 3}
         df5['assortment'] = df5['assortment'].map(assortment_oe)
 
+        # Transformação cíclica (seno/cosseno) preserva continuidade temporal (ex.: domingo -> segunda)
         df5['day_of_week_sin'] = df5['day_of_week'].apply(lambda x: np.sin(x * (2. * np.pi / 7)))
         df5['day_of_week_cos'] = df5['day_of_week'].apply(lambda x: np.cos(x * (2. * np.pi / 7)))
         df5['day_sin'] = df5['day'].apply(lambda x: np.sin(x * (2. * np.pi / 30)))

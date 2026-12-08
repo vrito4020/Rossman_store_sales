@@ -1,209 +1,160 @@
-<p align="center">
-  <img src="img/rossmann_banner.jpg" alt="Rossmann Store Sales Forecasting Banner" width="100%" />
-</p>
+<img alt="rossmann" title="#logo" src="img/rossmann_header.jpg"/>
 
-<h1 align="center">Rossmann Store Sales Prediction</h1>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-  <img src="https://img.shields.io/badge/XGBoost-2.1-EB5B2B?style=for-the-badge&logo=xgboost&logoColor=white" />
-  <img src="https://img.shields.io/badge/Flask-API-000000?style=for-the-badge&logo=flask&logoColor=white" />
-  <img src="https://img.shields.io/badge/Telegram-Bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" />
-</p>
+## 1.0. Introdução ao problema de negócio
 
-Projeto ponta a ponta (*End-to-End*) de Ciência de Dados para previsão de vendas diárias nas próximas **6 semanas** das lojas da rede farmacêutica **Rossmann**, com pipeline completo de limpeza, *feature engineering*, validação cruzada temporal, API REST em **Flask** e integração com **Bot do Telegram**.
+A Rossmann é uma das maiores redes de drogarias da Europa, operando milhares de lojas em diversos países europeus. O CFO da empresa planeja fazer uma reforma em cada loja e, em reunião com os gerentes individuais, solicitou uma previsão das próximas **6 semanas de vendas** de cada unidade, pois com base nessas informações seria definido o orçamento destinado a cada reforma.
 
----
+Como Cientista de Dados da Rossmann, fui acionado para trabalhar em uma solução ponta a ponta (*End-to-End*) capaz de responder a essa demanda com precisão e disponibilidade contínua.
 
-## 1. Problema de Negócio
+### 1.1. Questões do negócio
 
-O CFO da rede **Rossmann** precisa definir o orçamento para reforma das lojas e, para isso, solicitou uma previsão do faturamento diário de cada unidade para as próximas **6 semanas** (42 dias).
+- Fazer uma predição das vendas diárias de cada loja pelas próximas 6 semanas (42 dias).
 
-O conjunto histórico reúne registros de **1.115 lojas** entre 2013 e julho de 2015, incluindo informações de feriados estaduais e escolares, promoções (`Promo`, `Promo2`), tipo de loja (`StoreType`), sortimento (`Assortment`) e distância de concorrentes (`CompetitionDistance`).
 
-### Premissas de Negócio adotadas
-- Dias em que a loja está fechada (`Open == 0`) ou sem vendas (`Sales == 0`) são removidos do treino e da predição, pois faturamento fechado é zero por definição.
-- Lojas sem informação de distância de concorrente recebem `200.000m` (simulando ausência de concorrência próxima).
-- Quando a data de abertura do concorrente ou início da `Promo2` está ausente, utiliza-se a data da própria venda como referência para não invalidar o cálculo de tempo decorrido.
+## 2.0. Premissas do negócio
 
----
+- A coluna `"Customers"` foi descartada no treinamento, pois é uma informação indisponível no momento da predição futura (não sabemos quantos clientes entrarão nas lojas ao longo das próximas 6 semanas).
+- Os valores vazios da coluna `competition_distance` foram substituídos por `200.000m` (quase 3x o valor máximo original de `75.860m`). Assumimos que, sem essa informação, não há concorrentes próximos.
+- Quando a data de abertura do concorrente ou de início da `Promo2` está ausente, utiliza-se a própria data da venda como referência para viabilizar o cálculo de tempo decorrido.
+- Linhas indicando que as lojas estão fechadas (`Open == 0`) ou com `Sales == 0` foram retiradas, pois faturamento fechado é zero por definição.
 
-## 2. Arquitetura da Solução
 
-```mermaid
-flowchart LR
-    U["Usuário (Telegram)"] -->|"Envia /store_id"| B["rossmann-bot.py"]
-    B -->|"Lê test.csv + store.csv"| B
-    B -->|"POST /rossmann/predict (JSON)"| API["Flask API (webapp/handler.py)"]
-    API -->|"Limpeza + Features + Scalers"| P["Classe Rossmann (Rossmann.py)"]
-    P -->|"20 features (Boruta)"| M["XGBRegressor (model_rossman.json)"]
-    M -->|"np.expm1(pred)"| API
-    API -->|"Previsão 6 semanas (JSON)"| B
-    B -->|"Soma prevista da loja"| U
-```
+## 3.0. Planejamento da Solução
 
----
+### 3.1. Entrega Final
 
-## 3. Análises e Principais Insights de Negócio (EDA)
+- A entrega consiste em uma **API REST em Flask** (`webapp/handler.py` + `webapp/rossmann/Rossmann.py`) servindo o modelo **XGBoost**, integrada a um **Bot do Telegram** (`rossmann-telegram-bot/rossmann-bot.py`) capaz de receber o número da loja e devolver a soma total da predição das próximas 6 semanas de vendas.
 
-Durante a revisão e Análise Exploratória dos Dados ([M04](m4_v01_Analise-Exploratória-Copy1.ipynb) e [M09](m09_v01_store_sales_prediction%20MEIGAROM.ipynb)), foram validadas hipóteses e investigados padrões estatísticos importantes na base:
+<h1 align="center"><img alt="rossmann" title="#vendas" src="img/DAILY_STORE_SALES.png" /></h1>
 
-<p align="center">
-  <img src="img/eda_hipoteses.png" alt="Principais Análises e Hipóteses de Negócio" width="100%" />
-</p>
+### 3.2. Algumas das ferramentas utilizadas
 
-### Hipóteses de Negócio
-| Hipótese | Descrição | Resultado | Insight |
-| :--- | :--- | :---: | :--- |
-| **H2** | Lojas com competidores mais próximos deveriam vender menos | **Falsa** | Lojas com concorrentes mais próximos **vendem mais** (estão em polos comerciais mais movimentados). |
-| **H3 / H4 / H6** | Concorrentes antigos ou promoções prolongadas/consecutivas vendem mais | **Falsas** | O efeito positivo se desgasta ao longo do tempo. |
-| **H10** | Lojas deveriam vender mais depois do dia 10 de cada mês | **Verdadeira** | O volume total de vendas após o dia 10 é claramente superior. |
-| **H11** | Lojas deveriam vender menos nos finais de semana | **Verdadeira** | Há queda expressiva no volume total aos finais de semana (grande parte das lojas fecha aos domingos). |
-| **H12** | Lojas deveriam vender menos durante feriados escolares | **Verdadeira\*** | Vendem menos na maioria dos feriados escolares, **exceto em julho e agosto**. |
+- [Python 3.12]
+- [Jupyter Notebook]
+- [Scikit-Learn]
+- [XGBoost]
+- Boruta
+- [Git] e [GitHub]
+- [Flask]
+- [Telegram Bot]
 
-### Descobertas de Estatística Descritiva & Dados
-- **Impacto do preenchimento em `CompetitionDistance`**: originalmente, a mediana era **`2.325m`**, o máximo era **`75.860m`** e a assimetria (*skew*) era **`2,93`** (com apenas 3 lojas sem dado). Ao imputar `200.000m`, o *skew* saltou para **`10,32`** — razão pela qual o **`RobustScaler`** foi escolhido no pré-processamento para proteger a escala contra *outliers*.
-- **Comportamento em Feriados (`StateHoliday`)**: olhando as datas únicas em `train.csv`, há **27 feriados públicos (`a`)** (`694` registros de lojas abertas, mediana `7.556`), contra apenas **6 datas de Páscoa (`b`)** (`145` registros abertos, mediana `8.423`) e **4 datas de Natal (`c`)** (`71` registros abertos, mediana `8.397`). Ou seja, o feriado público concentra mais registros abertos por ocorrer mais vezes, mas a venda por loja aberta é maior na Páscoa e no Natal.
+### 3.3. Processo até a solução
 
----
+Foi utilizado o método **CRISP-DS** ao longo de todo o projeto, seguindo suas etapas de forma cíclica para garantir uma entrega rápida, reproduzível e com qualidade em produção:
 
-## 4. Pipeline de Ciência de Dados (CRISP-DS)
+- **Business Problem:** Recebimento da demanda de previsão de vendas para planejamento de reformas.
+- **Business Understand:** Entendimento da motivação do CFO por trás da solicitação da predição de 6 semanas.
+- **Data Collect:** Coleta dos dados históricos da Rossmann no [Kaggle](https://www.kaggle.com/c/rossmann-store-sales) (`train.csv`, `test.csv`, `store.csv`).
+- **Data Cleaning:** Tratamento de valores ausentes (`NaN`), padronização de nomes em *snake_case* e conversão de tipos (`M02`).
+- **Data Description:** Análise de dimensões, tipos de variáveis, estatística descritiva (tendência central, dispersão, *skewness* e *kurtosis*) e boxplots categóricos.
+- **Feature Engineering:** Criação de novas variáveis temporais (`competition_since_month`, `promo_since_year`, `day`, `month`, `week_of_year`) a partir do Mapa Mental de Hipóteses (`M03`).
+- **EDA:** Análise univariada, bivariada e multivariada para validar as hipóteses de negócio e entender o impacto de cada variável nas vendas (`M04`).
+- **Data Preparation:** Aplicação de `RobustScaler` (para variáveis com *outliers*), `MinMaxScaler`, *Ordinal/Label Encoding*, transformação logarítmica no alvo (`log1p` / `expm1`) e transformação cíclica (`sin` / `cos`) para variáveis de calendário (`M05`).
+- **Feature Selection:** Seleção das **20 features** mais relevantes utilizando o algoritmo **Boruta** (`M06`).
+- **Machine Learning Modeling:** Treinamento e comparação entre *Baseline*, Regressão Linear, Lasso, Random Forest e XGBoost (`M07` e `M09`).
+- **Hyperparameter Fine Tuning:** Uso de **Random Search** para encontrar os melhores parâmetros do modelo escolhido.
+- **Avaliação do modelo:** Medição com `MAE`, `MAPE`, `MPE` e `RMSE` em validação cruzada temporal (`5 folds` de 6 semanas) sem embaralhamento de datas (`helpers.py`).
+- **Resultados financeiros:** Tradução do erro do modelo para impacto financeiro por loja (melhor e pior cenário).
+- **Deploy para produção:** Empacotamento do pipeline na classe `Rossmann`, exposição via API Flask e consumo pelo Bot do Telegram (`M10`).
 
-1. **Limpeza e Estatística Descritiva (`M02`)**: análise de tendência central, dispersão, *skewness* e *kurtosis*.
-2. **Feature Engineering (`M03`)**: criação de variáveis temporais (`day`, `month`, `year`, `week_of_year`), duração da concorrência (`competition_since_month`) e duração da promoção (`promo_since_year`).
-3. **Preparação dos Dados (`M05`)**:
-   - Transformação logarítmica no alvo (`np.log1p(Sales)` / `np.expm1(pred)`).
-   - `RobustScaler` em variáveis com *outliers* (`competition_distance`, `competition_since_month`).
-   - `MinMaxScaler` em `year` e `promo_since_year`.
-   - *Ordinal Encoding* em `assortment` (`basic < extended < extra`) e `LabelEncoder` em `store_type`.
-   - Transformação cíclica (`sin` / `cos`) em `day_of_week`, `day`, `month` e `week_of_year`.
-4. **Seleção de Atributos (`M06`)**: seleção das **20 features** mais relevantes com o algoritmo **Boruta**.
-5. **Modelagem e Validação Temporal (`M07` e `M09`)**: validação cruzada temporal (`5 folds` em janelas deslizantes de 6 semanas) sem embaralhamento de datas para evitar *data leakage*.
 
----
+## 4.0. Os 5 principais insights do negócio
 
-## 5. Resultados dos Modelos
+- ### **H10 (Verdadeira):** Lojas vendem mais depois do dia 10 de cada mês
+<h1 align="center"><img alt="h10_dia10" src="img/insight_h10_dia10.png" /></h1>
 
-### Validação nas últimas 6 semanas (*Out-of-Sample* — Notebooks)
-| Modelo | MAE | MAPE | RMSE |
-| :--- | :---: | :---: | :---: |
-| Baseline (*Average Model*) | 1.354,80 | 45,5% | 1.835,14 |
-| XGBoost Regressor (Inicial) | 865,20 | 12,6% | 1.279,18 |
-| **XGBoost Regressor (Final Deploy)** | **896,49** | **13,1%** | **1.315,88** |
-| Random Forest Regressor | 680,67 | 10,0% | 1.013,77 |
+- ### **H11 (Verdadeira):** Lojas vendem menos nos finais de semana (maior parte fecha aos domingos)
+<h1 align="center"><img alt="h11_fim_semana" src="img/insight_h11_fim_semana.png" /></h1>
 
-### Validação Cruzada Temporal (*5-Fold Time Series CV*)
-| Modelo | MAE CV | MAPE CV | RMSE CV |
-| :--- | :---: | :---: | :---: |
-| Linear Model | 2.077,72 ± 295,95 | 30% ± 2% | 2.945,54 ± 469,14 |
-| XGBoost Model | 1.048,61 ± 183,00 | 15% ± 2% | 1.506,54 ± 245,06 |
-| Random Forest Model | 839,32 ± 219,88 | 12% ± 2% | 1.259,45 ± 320,62 |
+- ### **H2 (Falsa / Contraintuitiva):** Lojas com competidores mais próximos vendem mais
+<h1 align="center"><img alt="h2_competidores" src="img/insight_h2_competidores.png" /></h1>
 
-> **Por que o XGBoost foi escolhido para produção?** Embora o Random Forest tenha obtido erro ligeiramente menor, o modelo **XGBoost** gera um artefato muito mais leve e rápido em memória, ideal para deploy em API e nuvem.
+- ### **Análise de Feriados (`StateHoliday`):** Feriados públicos concentram mais dias abertos (27 datas), mas a venda por loja aberta é maior na Páscoa (6 datas) e no Natal (4 datas)
+<h1 align="center"><img alt="feriados" src="img/insight_feriados.png" /></h1>
 
-<p align="center">
-  <img src="img/model_performance.png" alt="Desempenho do Modelo XGBoost nas Últimas 6 Semanas" width="100%" />
-</p>
+- ### **Estatística Descritiva (`CompetitionDistance`):** O preenchimento de `200.000m` elevou o *skew* de `2,93` para `10,32`, justificando o uso do `RobustScaler`
+<h1 align="center"><img alt="assimetria" src="img/insight_assimetria.png" /></h1>
 
-*(Acima: aderência do modelo de produção `model_rossman.json`, treinado com todo o histórico de `train.csv`, sobre as últimas 6 semanas — apresentando MAE `468,10` e MAPE `6,9%` in-sample).*
 
----
+## 5.0. Modelo de Machine Learning
 
-## 6. Resultados Financeiros (*Business Results*)
+Com os dados tratados e as 20 melhores *features* selecionadas pelo Boruta, foram treinados e comparados cinco algoritmos nesse ciclo do CRISP-DS:
 
-Aplicando o modelo de produção (`model_rossman.json`) sobre o conjunto futuro **`test.csv`** (**856 lojas** com previsão nas próximas 6 semanas), o faturamento total projetado e os cenários considerando o `MAE` por loja são:
+- Average Model (*Baseline model*)
+- Linear Regression
+- Linear Regression Regularized Model (*Lasso*)
+- Random Forest Regressor
+- XGBoost Regressor
 
-| Cenário | Valor Total Previsto (6 semanas) |
-| :--- | :---: |
-| **Previsão Total (`predictions`)** | **€ 235.833.184,00** |
-| Pior Cenário (`worst_scenario`) | € 235.430.476,66 |
-| Melhor Cenário (`best_scenario`) | € 236.235.884,81 |
+### 5.1. Resultado singular
 
-### Amostra por Loja (`test.csv`)
-| Loja (`Store`) | Previsão 6 Semanas | Pior Cenário | Melhor Cenário | MAE | MAPE |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| **1** | € 177.060,34 | € 176.825,03 | € 177.295,66 | 235,31 | 5,2% |
-| **3** | € 270.446,06 | € 270.092,94 | € 270.799,18 | 353,12 | 4,9% |
-| **7** | € 394.737,03 | € 394.293,98 | € 395.180,08 | 443,05 | 4,2% |
-| **8** | € 241.109,72 | € 240.683,07 | € 241.536,36 | 426,64 | 6,0% |
-| **9** | € 290.228,63 | € 289.851,30 | € 290.605,95 | 377,32 | 5,1% |
+| MODEL NAME              | MAE        | MAPE     | RMSE        |
+|-------------------------|------------|----------|-------------|
+| Random Forest Regressor | 680.666295 | 0.100038 | 1013.765554 |
+| XGBoost Regressor       | 865.203568 | 0.126193 | 1279.176785 |
+| Average Model           | 1354.800353| 0.455051 | 1835.135542 |
 
----
+### 5.2. Performance Real - Cross Validation Time Series
 
-## 7. Estrutura do Repositório
+| MODEL NAME              | MAE MEAN          | MAPE MEAN     | RMSE MEAN          |
+|-------------------------|-------------------|---------------|--------------------|
+| Random Forest Model     | 839.32 +/- 219.88 | 0.12 +/- 0.02 | 1259.45 +/- 320.62 |
+| XGBoost Model           | 1048.61 +/- 183.00| 0.15 +/- 0.02 | 1506.54 +/- 245.06 |
+| Linear Model            | 2077.72 +/- 295.95| 0.30 +/- 0.02 | 2945.54 +/- 469.14 |
 
-```text
-rossmann-store-sales/
-├── m2_v01_Analise_Exploratoria_dos _Dados.ipynb
-├── m3_v01_Feature_Engineering.ipynb
-├── m4_v01_Analise-Exploratória-Copy1.ipynb
-├── m5_v01_Preparação dos Dados.ipynb
-├── m6_v01_Seleção de Atributos.ipynb
-├── m7_v01_Machine Learning.ipynb
-├── m09_v01_store_sales_prediction MEIGAROM.ipynb
-├── m10_v01_Deploy do Modelo.ipynb
-├── helpers.py                      # Métricas (MAE, MAPE, MPE, RMSE), CV temporal e V de Cramér
-├── train_model.py                  # Re-treina encoders (.pkl) e modelo XGBoost (.json)
-├── img/                            # Banner exclusivo e gráficos das análises
-├── store.csv
-├── test.csv
-├── webapp/
-│   ├── handler.py                  # API Flask (GET / e POST /rossmann/predict)
-│   ├── rossmann/
-│   │   └── Rossmann.py             # Pipeline de limpeza, features e predição
-│   ├── model/
-│   │   └── model_rossman.json      # Modelo XGBoost treinado
-│   └── parameter/                  # Scalers e encoders serializados (.pkl)
-└── rossmann-telegram-bot/
-    └── rossmann-bot.py             # Bot do Telegram (usa TELEGRAM_TOKEN e ROSSMANN_API_URL)
-```
+### 5.3. Seleção do modelo
 
----
+Embora o Random Forest tenha apresentado erro ligeiramente menor, o **XGBoost Regressor** foi escolhido para seguir para produção pelos seguintes motivos:
 
-## 8. Como Executar Localmente
+- Treinamento rápido e escalável com `tree_method='hist'`
+- Modelo muito mais leve em disco e memória para deploy em API/nuvem
+- Ótimo equilíbrio entre precisão (`~87%` fora da amostra) e tempo de resposta
 
-### 1) Treinar o modelo e gerar os encoders (opcional — requer `train.csv`)
-```bash
-python train_model.py
-```
+### 5.4. Resultado após ajuste nos hyperparametros do modelo
 
-### 2) Iniciar a API Flask
-```bash
-python webapp/handler.py
-```
-A API ficará disponível em `http://127.0.0.1:5000`:
-- `GET /` — verificação de saúde (*healthcheck*).
-- `POST /rossmann/predict` — recebe uma lista de registros JSON (mesmo formato de `test.csv` + `store.csv`) e retorna os registros com a coluna `prediction`.
+Aplicado o método de **Random Search** para otimizar os hiperparâmetros do XGBoost no notebook de deploy (`M10`), e após o retreinamento completo com toda a base histórica em produção (`train_model.py`):
 
-### 3) Testar a API com Python
-```python
-import pandas as pd
-import requests
+| MODEL NAME                         | MAE        | MAPE     | RMSE        |
+|------------------------------------|------------|----------|-------------|
+| XGBoost Regressor (Tuned - M10)    | 896.487199 | 0.130693 | 1315.877304 |
+| XGBoost Regressor (Produção - All) | 468.10     | 0.0692   | 681.83      |
 
-test = pd.read_csv('test.csv')
-store = pd.read_csv('store.csv')
-df = test.merge(store, on='Store', how='left')
-df = df[(df['Store'] == 22) & (df['Open'] != 0) & (~df['Open'].isna())].drop('Id', axis=1)
+<h1 align="center"><img alt="model_performance" src="img/model_performance.png" /></h1>
 
-resp = requests.post(
-    'http://127.0.0.1:5000/rossmann/predict',
-    data=df.to_json(orient='records'),
-    headers={'Content-Type': 'application/json'},
-)
-pred_df = pd.DataFrame(resp.json())
-print('Previsão total 6 semanas (Loja 22):', round(pred_df['prediction'].sum(), 2))
-```
 
-### 4) Executar o Bot do Telegram (opcional)
-```bash
-export TELEGRAM_TOKEN="seu_token_aqui"
-export ROSSMANN_API_URL="http://127.0.0.1:5000/rossmann/predict"
-python rossmann-telegram-bot/rossmann-bot.py
-```
+## 6.0. Business Results
 
----
+A partir das predições geradas pelo modelo de produção (`webapp/model/model_rossman.json`) sobre as **856 lojas** de `test.csv`, conseguimos montar a projeção financeira para as próximas 6 semanas, incluindo o pior e o melhor cenário calculados com o `MAE` de cada loja:
 
-## 9. Próximos Passos
-- Adicionar *lags* de vendas e médias móveis por loja para reduzir ainda mais o MAPE.
-- Testar `LightGBM` e `CatBoost` na mesma validação cruzada temporal.
-- Criar um dashboard web interativo consumindo `POST /rossmann/predict` e adicionar testes automatizados com `pytest`.
+| CENÁRIO        | VALORES          |
+|----------------|------------------|
+| predições      | € 235,833,184.00 |
+| pior cenário   | € 235,430,476.66 |
+| melhor cenário | € 236,235,884.81 |
+
+### Amostra por loja
+
+| Store | predictions  | worst_scenario | best_scenario | MAE    | MAPE   |
+|-------|--------------|----------------|---------------|--------|--------|
+| 1     | € 177,060.34 | € 176,825.03   | € 177,295.66  | 235.31 | 5.24%  |
+| 3     | € 270,446.06 | € 270,092.94   | € 270,799.18  | 353.12 | 4.90%  |
+| 7     | € 394,737.03 | € 394,293.98   | € 395,180.08  | 443.05 | 4.23%  |
+| 8     | € 241,109.72 | € 240,683.07   | € 241,536.36  | 426.64 | 6.02%  |
+| 9     | € 290,228.63 | € 289,851.30   | € 290,605.95  | 377.32 | 5.12%  |
+
+
+## 7.0. Conclusão
+
+Conseguimos atender ao pedido feito pelo CFO, entregando todo o ciclo de Ciência de Dados documentado nos notebooks (`M2` a `M10`), modularizado em `helpers.py` e `webapp/rossmann/Rossmann.py`, com uma API Flask (`webapp/handler.py`) e um Bot do Telegram (`rossmann-telegram-bot/rossmann-bot.py`) que respondem sob demanda com a previsão das próximas 6 semanas de vendas por loja.
+
+#### Como executar localmente:
+
+- **Treinar modelo e encoders:** `python train_model.py` *(requer `train.csv`)*
+- **Subir a API Flask:** `python webapp/handler.py` *(disponível em `http://127.0.0.1:5000/rossmann/predict`)*
+- **Executar o Bot do Telegram:** definir `TELEGRAM_TOKEN` e `ROSSMANN_API_URL` e rodar `python rossmann-telegram-bot/rossmann-bot.py`
+
+[![GitHub](https://img.shields.io/badge/GitHub-100000?style=for-the-badge&logo=github&logoColor=white)](https://github.com/vrito4020/Rossman_store_sales)
+[![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![XGBoost](https://img.shields.io/badge/XGBoost-EB5B2B?style=for-the-badge&logo=xgboost&logoColor=white)](https://xgboost.readthedocs.io/)
+[![Flask](https://img.shields.io/badge/Flask-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)

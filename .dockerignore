@@ -1,0 +1,13 @@
+.git
+__pycache__
+*.pyc
+.ipynb_checkpoints
+*.ipynb
+train.csv
+data_final.csv
+sample_submission.csv
+model/
+parameter/
+img/
+README.md
+.env

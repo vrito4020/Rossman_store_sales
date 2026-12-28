@@ -148,11 +148,20 @@ A partir das predições geradas pelo modelo de produção (`webapp/model/model_
 
 Conseguimos atender ao pedido feito pelo CFO, entregando todo o ciclo de Ciência de Dados documentado nos notebooks (`M2` a `M10`), modularizado em `helpers.py` e `webapp/rossmann/Rossmann.py`, com uma API Flask (`webapp/handler.py`) e um Bot do Telegram (`rossmann-telegram-bot/rossmann-bot.py`) que respondem sob demanda com a previsão das próximas 6 semanas de vendas por loja.
 
-#### Como executar localmente:
+#### Como executar localmente (ou com Docker):
 
-- **Treinar modelo e encoders:** `python train_model.py` *(requer `train.csv`)*
-- **Subir a API Flask:** `python webapp/handler.py` *(disponível em `http://127.0.0.1:5000/rossmann/predict`)*
-- **Executar o Bot do Telegram:** definir `TELEGRAM_TOKEN` e `ROSSMANN_API_URL` e rodar `python rossmann-telegram-bot/rossmann-bot.py`
+- **Docker Compose (API + Bot Telegram em *long-polling* juntos):**
+  ```bash
+  TELEGRAM_TOKEN=seu_token_do_botfather docker compose up --build -d
+  ```
+- **API + Bot via Python:**
+  ```bash
+  pip install -r requirements.txt
+  TELEGRAM_TOKEN=seu_token_do_botfather python start_service.py
+  ```
+- **Somente treinar modelo e encoders:** `python train_model.py` *(requer `train.csv`)*
+- **Somente API Flask:** `python webapp/handler.py` *(disponível em `http://127.0.0.1:5000/rossmann/predict`)*
+- **Comandos do Bot no Telegram:** `/start`, `/help`, `/lojas` ou apenas o número da loja (ex.: `22`, `/42` ou `loja 100`)
 
 [![GitHub](https://img.shields.io/badge/GitHub-100000?style=for-the-badge&logo=github&logoColor=white)](https://github.com/vrito4020/Rossman_store_sales)
 [![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)

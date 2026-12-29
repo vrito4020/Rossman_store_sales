@@ -146,7 +146,13 @@ A partir das predições geradas pelo modelo de produção (`webapp/model/model_
 
 ## 7.0. Conclusão
 
-Conseguimos atender ao pedido feito pelo CFO, entregando todo o ciclo de Ciência de Dados documentado nos notebooks (`M2` a `M10`), modularizado em `helpers.py` e `webapp/rossmann/Rossmann.py`, com uma API Flask (`webapp/handler.py`) e um Bot do Telegram (`rossmann-telegram-bot/rossmann-bot.py`) que respondem sob demanda com a previsão das próximas 6 semanas de vendas por loja.
+Conseguimos atender ao pedido feito pelo CFO, entregando todo o ciclo de Ciência de Dados documentado nos notebooks (`M2` a `M10`), modularizado em `helpers.py` e `webapp/rossmann/Rossmann.py`, com uma API Flask (`webapp/handler.py`) e um **Bot do Telegram revitalizado** (`rossmann-telegram-bot/rossmann-bot.py`) rodando 24/7 via Docker (*long-polling*) que responde sob demanda com a previsão das próximas 6 semanas de vendas por loja em Euros (€).
+
+### Demonstração do Bot no Telegram *(respostas reais da API)*
+
+<p align="center">
+  <img alt="Demonstração do Bot Rossmann no Telegram" src="img/telegram_bot_demo.gif" width="420" />
+</p>
 
 #### Como executar localmente (ou com Docker):
 
